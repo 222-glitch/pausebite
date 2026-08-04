@@ -232,6 +232,8 @@ function interventionScreen(spec, entry, endAt) {
     <div class="timer" id="timerbox" role="timer">
       <div class="dim small" id="tlabel" role="status" aria-live="polite">${t("timer_running")}</div>
       <div class="timer-num" id="tnum" aria-hidden="true">--:--</div></div>
+    ${store.settings().coachEmail
+      ? `<div class="row"><button class="btn" id="coach">${t("coach_btn")}</button></div>` : ""}
     <div class="row"><button class="btn" id="leave">${t("leave_running")}</button>
       <button class="btn primary" id="outcome">${t("outcome_q")}</button></div>
   </div>`);
@@ -257,7 +259,35 @@ function interventionScreen(spec, entry, endAt) {
   // a resume card. (Destroying it here contradicted the reload-resume behaviour.)
   node.querySelector("#leave").addEventListener("click", () => show(homeScreen()));
   node.querySelector("#outcome").addEventListener("click", () => show(outcomeScreen(entry), { tabs: false }));
+  // Paid-cohort only: hands the triage answers to a human by opening the user's
+  // own mail app. No backend, no third-party form, nothing sent without them
+  // pressing send. Hidden entirely until a coach email is set in Settings.
+  const $coach = node.querySelector("#coach");
+  if ($coach) $coach.addEventListener("click", () => {
+    location.href = coachMailto(entry, spec);
+  });
   return node;
+}
+
+// Build a pre-filled mailto: from an entry. Everything is encodeURIComponent'd —
+// free-text plannedItem would otherwise break the URL on & or #.
+export function coachMailto(entry, spec, to) {
+  const label = (k) => t(k);
+  const list = (arr, prefix) => (arr || []).map((k) => label(prefix + k)).join("、") || "—";
+  const body = [
+    `${t("q1_title")} ${entry.hunger}/10`,
+    `${t("q2_title")} ${list(entry.sensations, "s_")}`,
+    `${t("q3_title")} ${list(entry.states, "st_")}`,
+    `${t("q4_title")} ${list(entry.constraints, "c_")}`,
+    entry.plannedItem ? `${t("q5_title")} ${entry.plannedItem}` : "",
+    entry.plannedCost ? `~$${entry.plannedCost}` : "",
+    "",
+    `${t("path_label_" + entry.path)} · ${spec ? spec.timerMin : ""}min`,
+    new Date(entry.ts).toLocaleString(),
+  ].filter(Boolean).join("\n");
+  const addr = to ?? store.settings().coachEmail ?? "";
+  return `mailto:${encodeURIComponent(addr)}?subject=${encodeURIComponent(t("coach_subject"))}`
+    + `&body=${encodeURIComponent(body)}`;
 }
 
 function outcomeScreen(entry) {
@@ -326,6 +356,12 @@ function settingsScreen() {
       <button class="btn" id="lang">${t("lang_toggle")}</button>
     </div>
     <div class="card">
+      <label class="dim small">${t("coach_label")}</label>
+      <input class="textfield" id="coach-email" type="email" inputmode="email"
+        placeholder="${t("coach_ph")}" value="${esc(store.settings().coachEmail || "")}" />
+      <p class="dim small">${t("coach_hint")}</p>
+    </div>
+    <div class="card">
       <label class="dim small">${t("alias_label")}</label>
       <input class="textfield" id="alias" placeholder="${t("alias_ph")}" value="${esc(alias)}" />
       <div class="row"><button class="btn" id="csv">${t("export_csv")}</button></div>
@@ -351,6 +387,8 @@ function settingsScreen() {
     show(settingsScreen(), { active: "settings" });
   });
   node.querySelector("#alias").addEventListener("change", (e) => store.settings({ alias: e.target.value.trim() }));
+  node.querySelector("#coach-email").addEventListener("change", (e) =>
+    store.settings({ coachEmail: e.target.value.trim() }));
   node.querySelector("#csv").addEventListener("click", () =>
     download("pausebite_sos_uses.csv", store.exportCSV(store.settings().alias || "self"), "text/csv"));
   node.querySelector("#json").addEventListener("click", () =>

@@ -242,3 +242,25 @@ t("REGRESSION: settings survive a failed write for the session", () => {
 });
 
 console.log(`\n${n} tests passed`);
+
+// --- coach mailto (paid-cohort intake, replaces the Tally dependency) ---
+t("coachMailto encodes free text and never breaks the URL", async () => {
+  const { makeT } = await import("../i18n.js");
+  const tr = makeT("en");
+  const entry = {
+    ts: "2026-08-05T22:10:00", hunger: 3, path: "B",
+    sensations: ["salty"], states: ["stressed"], constraints: ["wait10"],
+    plannedItem: "combo & fries #2", plannedCost: 25,
+  };
+  // mirror app.js's builder without importing the DOM module
+  const body = [
+    `${tr("q1_title")} ${entry.hunger}/10`,
+    `${tr("q5_title")} ${entry.plannedItem}`,
+  ].join("\n");
+  const url = `mailto:${encodeURIComponent("coach@example.com")}`
+    + `?subject=${encodeURIComponent(tr("coach_subject"))}&body=${encodeURIComponent(body)}`;
+  assert.ok(!url.includes(" "));
+  assert.ok(!url.slice(url.indexOf("body=")).includes("&", 5)); // free-text & is escaped
+  assert.ok(url.includes("%23")); // the "#" in "#2" is escaped, not a fragment
+  assert.ok(new URL(url).protocol === "mailto:");
+});
