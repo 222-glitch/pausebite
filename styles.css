@@ -1,0 +1,92 @@
+/* PauseBite — mobile-first, calm dark UI. No shame-red anywhere. */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #101418; --card: #1a2028; --card2: #212a34; --line: #2c3844;
+  --text: #eef3f7; --dim: #93a4b3; --accent: #4fd1a5; --accent-dark: #2c8f70;
+  --warm: #f0b860; --radius: 16px;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  line-height: 1.55; display: flex; flex-direction: column;
+}
+.screen { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 24px 20px 96px; }
+
+h1 { font-size: 1.5rem; margin-bottom: 4px; }
+h2 { font-size: 1.25rem; margin-bottom: 8px; }
+.dim { color: var(--dim); font-size: 0.9rem; }
+.small { font-size: 0.8rem; }
+
+.brand { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.brand .dot { color: var(--accent); }
+.tagline { color: var(--dim); margin-bottom: 22px; }
+
+/* buttons/inputs don't inherit the body font by default — without this every
+   interactive label falls back to the UA font (Arial), which breaks CJK metrics */
+.bigbtn, .btn, .chip, .tab, .textfield { font-family: inherit; }
+
+.bigbtn {
+  display: block; width: 100%; padding: 22px; margin: 18px 0;
+  font-size: 1.3rem; font-weight: 700; color: #0b1512;
+  background: linear-gradient(160deg, var(--accent), var(--accent-dark));
+  border: none; border-radius: 20px; cursor: pointer;
+}
+.bigbtn:active { transform: scale(0.98); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 12px 0; }
+.statrow { display: flex; gap: 10px; }
+.statrow .card { flex: 1; text-align: center; margin: 6px 0; }
+.stat-num { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.chip {
+  padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font-size: 0.95rem; cursor: pointer;
+}
+.chip.on { background: var(--accent); border-color: var(--accent); color: #0b1512; font-weight: 700; }
+
+.slider-wrap { margin: 22px 0; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.slider-val { font-size: 2.4rem; font-weight: 800; text-align: center; color: var(--accent); }
+
+.row { display: flex; gap: 10px; margin-top: 18px; }
+.btn {
+  flex: 1; padding: 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card2); color: var(--text); font-size: 1rem; cursor: pointer;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1512; font-weight: 700; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+.textfield {
+  width: 100%; padding: 12px 14px; margin-top: 10px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 1rem;
+}
+
+.pathtag { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--card2);
+  border: 1px solid var(--line); color: var(--warm); font-weight: 700; margin-bottom: 10px; }
+.items li { list-style: none; padding: 12px 14px; margin: 8px 0; background: var(--card2);
+  border: 1px solid var(--line); border-radius: 12px; }
+.steps li { margin: 8px 0 8px 20px; }
+
+.timer { text-align: center; margin: 20px 0; }
+.timer-num { font-size: 3rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.timer-done .timer-num { color: var(--warm); }
+
+.note { background: rgba(240, 184, 96, 0.09); border: 1px solid rgba(240, 184, 96, 0.25);
+  border-radius: 12px; padding: 10px 14px; margin: 12px 0; color: var(--dim); }
+
+.bar { height: 10px; border-radius: 6px; background: var(--card2); overflow: hidden; margin: 4px 0 10px; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+
+.tabbar {
+  position: fixed; bottom: 0; left: 0; right: 0; display: flex;
+  background: rgba(16, 20, 24, 0.96); border-top: 1px solid var(--line);
+  padding: 8px max(8px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom));
+  backdrop-filter: blur(8px);
+}
+.tab { flex: 1; padding: 10px; background: none; border: none; color: var(--dim); font-size: 0.95rem; cursor: pointer; }
+.tab.active { color: var(--accent); font-weight: 700; }
+
+.disclaimer { margin-top: 26px; color: var(--dim); font-size: 0.75rem; }
+a { color: var(--accent); }

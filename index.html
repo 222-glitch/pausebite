@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101418" />
+  <!-- Held out of search until Clinton decides to open it up. Remove this line
+       (and robots.txt) to make the free tool indexable. -->
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PauseBite</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="screen" class="screen" tabindex="-1"><!-- rendered by app.js --></main>
+
+  <nav id="tabbar" class="tabbar" hidden>
+    <button data-nav="home" class="tab active" id="tab-home">首頁</button>
+    <button data-nav="progress" class="tab" id="tab-progress">進度</button>
+    <button data-nav="settings" class="tab" id="tab-settings">設定</button>
+  </nav>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>
