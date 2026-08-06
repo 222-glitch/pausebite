@@ -85,6 +85,17 @@ export const STRINGS = {
     home: "首頁", progress: "進度", settings: "設定",
     path_label_A: "A 真餓", path_label_B: "B 感官", path_label_C: "C 情緒", path_label_D: "D 習慣",
     hour_fmt: "{h}:00–{h2}:00",
+    // share card — nothing here may shame the person sending it
+    card_kept_tonight: "今晚留下", card_kept_month: "本月留下", card_pauses_month: "本月暫停次數",
+    card_month_line: "本月共 {amount}", card_pause_line: "{n} 次暫停",
+    card_brand: "慢點點 · PauseBite", card_promise: "下單前的 90 秒",
+    card_footer: "慢點點 · 下單前的 90 秒",
+    share_btn: "分享這一次", share_saved: "圖片已存到你的裝置",
+    // general contact — deliberately NOT the paid coach button
+    contact_btn: "有問題或想法？寄信給我",
+    contact_subject: "PauseBite",
+    contact_hint: "這是一般聯絡，不是 14 天計畫的真人陪跑，沒有回覆時間保證。",
+    source_label: "來源標記", source_none: "（無）",
   },
   en: {
     app_name: "PauseBite",
@@ -168,6 +179,16 @@ export const STRINGS = {
     home: "Home", progress: "Progress", settings: "Settings",
     path_label_A: "A Real hunger", path_label_B: "B Sensory", path_label_C: "C Emotional", path_label_D: "D Habit",
     hour_fmt: "{h}:00–{h2}:00",
+    card_kept_tonight: "Kept tonight", card_kept_month: "Kept this month",
+    card_pauses_month: "Pauses this month",
+    card_month_line: "{amount} this month", card_pause_line: "{n} pauses",
+    card_brand: "PauseBite", card_promise: "The 90 seconds before you order",
+    card_footer: "PauseBite · the 90 seconds before you order",
+    share_btn: "Share this one", share_saved: "Image saved to your device",
+    contact_btn: "Questions or ideas? Email me",
+    contact_subject: "PauseBite",
+    contact_hint: "General contact — not the 14-day programme's human coaching, and no promised reply time.",
+    source_label: "Source tag", source_none: "(none)",
   },
 };
 

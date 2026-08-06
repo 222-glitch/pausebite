@@ -10,6 +10,14 @@ export function newId() {
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Acquisition tag from a ?s= link. Deliberately narrow: this value ends up in a CSV
+// cell, a mailto: body and the settings screen, so anything that is not a short
+// opaque token is rejected outright rather than escaped at each use site.
+export function sanitizeSource(raw) {
+  const s = String(raw ?? "").trim();
+  return /^[A-Za-z0-9_-]{1,24}$/.test(s) ? s : null;
+}
+
 export function makeStore(backend) {
   const kv = backend || mapBackend();
   const memSettings = {}; // settings that failed to persist; kept for this session
@@ -31,6 +39,21 @@ export function makeStore(backend) {
     }
   }
 
+  // Shared by settings() and exportCSV() so the CSV cannot drift out of sync with
+  // what is actually stored.
+  function readSettings() {
+    let s;
+    try {
+      s = JSON.parse(kv.getItem(SETTINGS_KEY) || "{}");
+      if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+    } catch {
+      s = {};
+    }
+    // Layer any writes that could not be persisted (quota/private mode) on top,
+    // so the setting really does hold for the rest of the session.
+    return { ...s, ...memSettings };
+  }
+
   return {
     all: load,
     add(entry) {
@@ -48,16 +71,7 @@ export function makeStore(backend) {
       return entries[i];
     },
     settings(patch) {
-      let s;
-      try {
-        s = JSON.parse(kv.getItem(SETTINGS_KEY) || "{}");
-        if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
-      } catch {
-        s = {};
-      }
-      // Layer any writes that could not be persisted (quota/private mode) on top,
-      // so the setting really does hold for the rest of the session.
-      s = { ...s, ...memSettings };
+      let s = readSettings();
       if (patch) {
         s = { ...s, ...patch };
         try {
@@ -107,14 +121,18 @@ export function makeStore(backend) {
         if (/^[=+\-@\t]/.test(s)) s = "'" + s;
         return /[",]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
       };
-      const head = "date,buyer_alias,hunger_0_10,path,responded_in_min,ordered_anyway,est_saved_CAD";
+      // `source` is appended, never inserted: compute_report.py reads this with
+      // csv.DictReader and looks fields up by name, so a trailing column is
+      // backward-compatible with both the script and older exports.
+      const head = "date,buyer_alias,hunger_0_10,path,responded_in_min,ordered_anyway,est_saved_CAD,source";
+      const src = sanitizeSource(readSettings().source) || "";
       const lines = load().map((e) => {
         const d = new Date(e.ts);
         const pad = (n) => String(n).padStart(2, "0");
         const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         const ordered = e.outcome === "skipped" ? "n" : e.outcome === "downsized" ? "d" : e.outcome ? "y" : "";
         return [date, cell(alias || "self"), cell(Number(e.hunger) || 0), cell(e.path), "", ordered,
-          cell(Math.max(0, Number(e.saved) || 0))].join(",");
+          cell(Math.max(0, Number(e.saved) || 0)), cell(src)].join(",");
       });
       return [head, ...lines].join("\n");
     },

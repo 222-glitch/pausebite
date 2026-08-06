@@ -1,7 +1,8 @@
 // PauseBite UI — screen router + SOS flow. Logic lives in triage.js / storage.js.
 import { decidePath, buildIntervention, estimateSaved, SENSORY } from "./triage.js";
-import { makeStore, monthStats, newId } from "./storage.js";
+import { makeStore, monthStats, newId, sanitizeSource } from "./storage.js";
 import { makeT } from "./i18n.js";
+import { cardData, cardBlob, shareOrDownload } from "./share.js";
 
 const store = makeStore(localStorage);
 let lang = store.settings().lang || (String(navigator.language || "").startsWith("zh") ? "zh" : "en");
@@ -50,6 +51,46 @@ function wireChips(root, selected) {
       c.classList.toggle("on");
       c.setAttribute("aria-pressed", String(i === -1));
     }));
+}
+
+// Assembled at runtime rather than written as a literal: this repo is public and a
+// plain address in the source is free food for scrapers. That defeats naive
+// harvesters only — it is obfuscation, not protection.
+const CONTACT = ["tclinton222", "gmail.com"].join("@");
+
+// General contact, distinct from the paid coach hand-off: no triage answers, no
+// promised reply time, and available to everyone including free users. Carries the
+// acquisition tag so a reply is traceable to the channel that produced it.
+function contactMailto() {
+  const src = sanitizeSource(store.settings().source);
+  const body = src ? `\n\n---\n${t("source_label")}: ${src}` : "";
+  return `mailto:${encodeURIComponent(CONTACT)}?subject=${encodeURIComponent(t("contact_subject"))}`
+    + (body ? `&body=${encodeURIComponent(body)}` : "");
+}
+
+function contactRow() {
+  return `<div class="row"><a class="btn linkbtn" href="${contactMailto()}">${esc(t("contact_btn"))}</a></div>`;
+}
+
+// The URL the share card encodes. Derived from location so it is correct on the
+// deployed site, a custom domain, or a local server without a hardcoded host.
+// ?s=card marks traffic that arrived because a user forwarded a card, which is the
+// only signal that distinguishes word of mouth from a channel push.
+function shareUrl() {
+  const u = new URL(location.href);
+  u.search = "?s=card";
+  u.hash = "";
+  return u.toString();
+}
+
+// First-touch acquisition tag. Never overwritten: the FIRST link a user arrived on
+// is the acquisition source, and a later visit through a different link must not
+// rewrite that history.
+function captureSource() {
+  const src = sanitizeSource(new URLSearchParams(location.search).get("s"));
+  if (src && !store.settings().source) {
+    store.settings({ source: src, sourceAt: new Date().toISOString() });
+  }
 }
 
 // Comma-decimal keyboards produce "25,50"; thousands grouping produces "1,000".
@@ -284,6 +325,9 @@ export function coachMailto(entry, spec, to) {
     "",
     `${t("path_label_" + entry.path)} · ${spec ? spec.timerMin : ""}min`,
     new Date(entry.ts).toLocaleString(),
+    // Which link brought this buyer in — the only way the acquisition channel
+    // survives from the app on their phone back to whoever is coaching them.
+    sanitizeSource(store.settings().source) ? `${t("source_label")}: ${store.settings().source}` : "",
   ].filter(Boolean).join("\n");
   const addr = to ?? store.settings().coachEmail ?? "";
   return `mailto:${encodeURIComponent(addr)}?subject=${encodeURIComponent(t("coach_subject"))}`
@@ -303,22 +347,65 @@ function outcomeScreen(entry) {
     b.addEventListener("click", () => {
       const outcome = b.dataset.o;
       const saved = estimateSaved(outcome, entry.plannedCost);
-      store.update(entry.id, { outcome, saved });
+      const updated = store.update(entry.id, { outcome, saved }) || { ...entry, outcome, saved };
       store.settings({ activeSos: null });
-      // $0 is not a scoreboard zero — headline the win, not the number (review P2).
-      const headline = saved > 0 ? `${t("saved_line")}: $${saved}` : t("o_counts");
-      const done = el(`<div>
-        <h2>${headline}</h2>
-        <p class="dim">${t("win_line")}</p>
-        <div class="row"><button class="btn primary" id="home">${t("home")}</button></div>
-      </div>`);
-      done.querySelector("#home").addEventListener("click", () => show(homeScreen()));
-      show(done, { tabs: false });
+      show(doneScreen(updated, saved), { tabs: false });
     }));
   node.querySelector("#later").addEventListener("click", () => {
     store.settings({ activeSos: null }); // stop resuming; home keeps it in the pending list
     show(homeScreen());
   });
+  return node;
+}
+
+// The end of a pause is the highest-emotion moment this product produces, and until
+// now it produced nothing forwardable — so a user who wanted to pass it on had only
+// a bare URL to retype. This is the only screen a share belongs on.
+//
+// The card is encoded when the screen MOUNTS, never inside the click handler:
+// awaiting canvas.toBlob on tap loses the user activation that navigator.share
+// requires on iOS Safari, which then rejects with NotAllowedError.
+function doneScreen(entry, saved) {
+  // $0 is not a scoreboard zero — headline the win, not the number (review P2).
+  const headline = saved > 0 ? `${t("saved_line")}: $${saved}` : t("o_counts");
+  const data = cardData(entry, monthStats(store.all()), t);
+  // Sharing is only the affirmative action when there was something to keep.
+  // Offering it loudly right after "ordered anyway" would be tone-deaf.
+  const shareIsPrimary = saved > 0;
+  const node = el(`<div>
+    <h2>${headline}</h2>
+    <p class="dim">${t("win_line")}</p>
+    <div class="row"><button class="btn${shareIsPrimary ? " primary" : ""}" id="share">${t("share_btn")}</button></div>
+    <div class="row"><button class="btn${shareIsPrimary ? "" : " primary"}" id="home">${t("home")}</button></div>
+    ${contactRow()}
+  </div>`);
+
+  const $share = node.querySelector("#share");
+  let blob = null;
+  $share.disabled = true;
+  cardBlob(data, shareUrl())
+    .then((b) => { blob = b; $share.disabled = false; })
+    // No canvas support, no card — hide the control rather than leave a dead button.
+    .catch(() => { $share.hidden = true; });
+
+  let sharing = false;
+  $share.addEventListener("click", async () => {
+    if (!blob || sharing) return;
+    sharing = true;
+    $share.disabled = true;
+    try {
+      const how = await shareOrDownload(blob, {
+        filename: "pausebite.png",
+        text: `${data.label} ${data.headline} · ${data.footer}`,
+      });
+      // A download gives no OS-level confirmation, so say where the file went.
+      if (how === "downloaded") $share.textContent = t("share_saved");
+    } finally {
+      sharing = false;
+      $share.disabled = false;
+    }
+  });
+  node.querySelector("#home").addEventListener("click", () => show(homeScreen()));
   return node;
 }
 
@@ -360,6 +447,11 @@ function settingsScreen() {
       <input class="textfield" id="coach-email" type="email" inputmode="email"
         placeholder="${t("coach_ph")}" value="${esc(store.settings().coachEmail || "")}" />
       <p class="dim small">${t("coach_hint")}</p>
+    </div>
+    <div class="card">
+      <div class="dim small">${t("source_label")}: ${esc(sanitizeSource(store.settings().source) || t("source_none"))}</div>
+      ${contactRow()}
+      <p class="dim small">${t("contact_hint")}</p>
     </div>
     <div class="card">
       <label class="dim small">${t("alias_label")}</label>
@@ -434,6 +526,7 @@ renderTabs();
 // Resume an in-flight SOS after a reload/discard (mobile PWAs get killed in the
 // background constantly — the 10–20 min wait must survive that).
 function boot() {
+  captureSource();
   const active = store.settings().activeSos;
   if (active) {
     const entry = store.all().find((e) => e.id === active.entryId);

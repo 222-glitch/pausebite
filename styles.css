@@ -57,6 +57,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1512; font-weight: 700; }
 .btn:disabled { opacity: 0.4; cursor: default; }
+/* an <a> used as a button: .btn already wins the colour, but an anchor is still
+   left-aligned and underlined, and needs the vertical rhythm restated */
+.linkbtn { display: block; text-align: center; text-decoration: none; line-height: 1.25; }
 
 .textfield {
   width: 100%; padding: 12px 14px; margin-top: 10px; border-radius: 12px;

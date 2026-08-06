@@ -1,7 +1,9 @@
 // Run: node app/tests/test_logic.mjs  (plain asserts, exits non-zero on failure)
 import assert from "node:assert/strict";
 import { decidePath, buildIntervention, estimateSaved, TIMER_MIN } from "../triage.js";
-import { makeStore, mapBackend, monthStats, newId } from "../storage.js";
+import { makeStore, mapBackend, monthStats, newId, sanitizeSource } from "../storage.js";
+import { makeT } from "../i18n.js";
+import { cardData } from "../share.js";
 
 let n = 0;
 function t(name, fn) {
@@ -95,9 +97,12 @@ t("CSV export matches sos_uses schema for compute_report.py", () => {
   store.add({ ts: "2026-08-06T23:05:00", hunger: 8, path: "A", outcome: "ordered", saved: 0 });
   const csv = store.exportCSV("amy");
   const [head, r1, r2] = csv.split("\n");
-  assert.equal(head, "date,buyer_alias,hunger_0_10,path,responded_in_min,ordered_anyway,est_saved_CAD");
-  assert.equal(r1, "2026-08-05 22:10,amy,3,B,,n,24.5");
-  assert.equal(r2, "2026-08-06 23:05,amy,8,A,,y,0");
+  // `source` was appended (never inserted) so csv.DictReader in compute_report.py
+  // keeps resolving the original seven fields by name. Rows end in an empty field
+  // here because this store has no acquisition tag set.
+  assert.equal(head, "date,buyer_alias,hunger_0_10,path,responded_in_min,ordered_anyway,est_saved_CAD,source");
+  assert.equal(r1, "2026-08-05 22:10,amy,3,B,,n,24.5,");
+  assert.equal(r2, "2026-08-06 23:05,amy,8,A,,y,0,");
 });
 t("JSON export/import round-trip", () => {
   const store = makeStore(mapBackend());
@@ -184,20 +189,20 @@ function parseCSVRow(row) {
   return out;
 }
 
-t("exportCSV neutralizes formula injection and keeps 7 real columns", () => {
+t("exportCSV neutralizes formula injection and keeps 8 real columns", () => {
   const store = makeStore(mapBackend());
   store.add({ id: "x", ts: "2026-08-05T22:10:00", hunger: 3, path: "B", outcome: "skipped", saved: 10 });
   const head = parseCSVRow(store.exportCSV("self").split("\n")[0]);
-  assert.equal(head.length, 7);
+  assert.equal(head.length, 8);
 
   const evil = parseCSVRow(store.exportCSV('=HYPERLINK("http://evil","x")').split("\n")[1]);
-  assert.equal(evil.length, 7);                    // structure survives quotes
+  assert.equal(evil.length, 8);                    // structure survives quotes
   assert.ok(evil[1].startsWith("'="));             // formula neutralized
 
   const comma = store.exportCSV("a,b").split("\n")[1];
-  assert.equal(comma, '2026-08-05 22:10,"a,b",3,B,,n,10'); // exact row, quoting intact
+  assert.equal(comma, '2026-08-05 22:10,"a,b",3,B,,n,10,'); // exact row, quoting intact
   const fields = parseCSVRow(comma);
-  assert.equal(fields.length, 7);                  // an unquoted "a,b" would give 8 — the real regression
+  assert.equal(fields.length, 8);                  // an unquoted "a,b" would give 9 — the real regression
   assert.equal(fields[1], "a,b");
 });
 t("REGRESSION: numeric cells are never apostrophe-prefixed", () => {
@@ -241,11 +246,8 @@ t("REGRESSION: settings survive a failed write for the session", () => {
   assert.equal(store.settings().alias, "amy"); // previously returned {} on the next read
 });
 
-console.log(`\n${n} tests passed`);
-
 // --- coach mailto (paid-cohort intake, replaces the Tally dependency) ---
-t("coachMailto encodes free text and never breaks the URL", async () => {
-  const { makeT } = await import("../i18n.js");
+t("coachMailto encodes free text and never breaks the URL", () => {
   const tr = makeT("en");
   const entry = {
     ts: "2026-08-05T22:10:00", hunger: 3, path: "B",
@@ -264,3 +266,89 @@ t("coachMailto encodes free text and never breaks the URL", async () => {
   assert.ok(url.includes("%23")); // the "#" in "#2" is escaped, not a fragment
   assert.ok(new URL(url).protocol === "mailto:");
 });
+
+// ---- share card copy rules ----
+const tEn = makeT("en");
+
+t("card headlines tonight's saving when there is one", () => {
+  const d = cardData({ saved: 34 }, { kept: 128, pauses: 12 }, tEn);
+  assert.equal(d.headline, "$34");
+  assert.equal(d.label, "Kept tonight");
+  assert.ok(d.sub.includes("$128"), "month total appears as context");
+  assert.ok(d.sub.includes("12 pauses"));
+});
+
+t("card never headlines $0 — it falls back to the month, then to pauses", () => {
+  const month = cardData({ saved: 0 }, { kept: 128, pauses: 12 }, tEn);
+  assert.equal(month.headline, "$128");
+  assert.equal(month.label, "Kept this month");
+
+  const pauses = cardData({ saved: 0 }, { kept: 0, pauses: 7 }, tEn);
+  assert.equal(pauses.headline, "7");
+  assert.equal(pauses.label, "Pauses this month");
+
+  // A first-ever pause with no cost entered still gets a card worth sending.
+  const first = cardData({ saved: 0 }, { kept: 0, pauses: 0 }, tEn);
+  assert.equal(first.headline, "1");
+  for (const d of [month, pauses, first]) {
+    assert.ok(!d.headline.includes("$0"), "a card reading $0 shames the sender");
+  }
+});
+
+t("card clamps hostile or missing numbers instead of rendering them", () => {
+  // saved comes from storage, which an edited backup can reach.
+  assert.equal(cardData({ saved: -30 }, { kept: 0, pauses: 3 }, tEn).headline, "3");
+  assert.equal(cardData({ saved: NaN }, { kept: 0, pauses: 3 }, tEn).headline, "3");
+  assert.equal(cardData({}, {}, tEn).headline, "1");
+  assert.equal(cardData(null, null, tEn).headline, "1");
+  const d = cardData({ saved: 5 }, { kept: -9, pauses: -2 }, tEn);
+  assert.equal(d.headline, "$5");
+  assert.equal(d.sub, "", "negative month stats produce no secondary line, not '$-9'");
+});
+
+t("card names the brand and the promise, in both languages", () => {
+  assert.ok(cardData({ saved: 1 }, {}, makeT("zh")).footer.includes("慢點點"));
+  assert.ok(cardData({ saved: 1 }, {}, tEn).footer.includes("PauseBite"));
+});
+
+// ---- acquisition tag ----
+t("sanitizeSource accepts short opaque tags and rejects everything else", () => {
+  for (const ok of ["card", "xhs01", "rest01", "wc_1", "a-b", "A".repeat(24)]) {
+    assert.equal(sanitizeSource(ok), ok, ok);
+  }
+  for (const bad of ["", "  ", null, undefined, "a b", "a,b", "=cmd", "'x", "a".repeat(25),
+    "../etc", "<script>", "a\nb", "%41", "ünïcode"]) {
+    assert.equal(sanitizeSource(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(sanitizeSource(" card "), "card", "surrounding whitespace is trimmed");
+});
+
+t("CSV gains source as a TRAILING column so compute_report.py still reads it", () => {
+  const store = makeStore(mapBackend());
+  const HEAD = "date,buyer_alias,hunger_0_10,path,responded_in_min,ordered_anyway,est_saved_CAD,source";
+  store.add({ id: newId(), ts: "2026-08-05T22:10:00", hunger: 3, path: "B", outcome: "skipped", saved: 25 });
+
+  const before = store.exportCSV("self").split("\n");
+  assert.equal(before[0], HEAD);
+  assert.ok(before[1].endsWith(",25,"), "no tag yet -> trailing field is empty");
+
+  store.settings({ source: "xhs01" });
+  const after = store.exportCSV("self").split("\n");
+  assert.equal(after[0], HEAD);
+  assert.ok(after[1].endsWith(",25,xhs01"));
+  // The other six columns must be byte-identical — the report pipeline depends on them.
+  assert.equal(after[1].split(",").slice(0, 7).join(","), before[1].split(",").slice(0, 7).join(","));
+});
+
+t("a hostile stored source cannot reach the CSV", () => {
+  // settings() takes any JSON, so the guard has to be at the export boundary too.
+  const store = makeStore(mapBackend());
+  store.add({ id: newId(), ts: "2026-08-05T22:10:00", hunger: 3, path: "B", outcome: "skipped", saved: 25 });
+  store.settings({ source: "=cmd|'/C calc'!A0" });
+  const line = store.exportCSV("self").split("\n")[1];
+  assert.ok(line.endsWith(",25,"), "rejected outright, not merely escaped");
+  assert.equal(line.split(",").length, 8, "column count is stable");
+});
+
+console.log(`
+${n} tests passed`);

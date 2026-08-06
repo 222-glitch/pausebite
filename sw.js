@@ -7,10 +7,11 @@
 // Bumping CACHE wipes the whole generation atomically in activate().
 //
 // >>> BUMP THIS ON EVERY DEPLOY THAT CHANGES ANY .js FILE. <<<
-const CACHE = "pausebite-v5";
+const CACHE = "pausebite-v6";
 const SHELL = "./index.html";
 const ASSETS = ["./", SHELL, "./styles.css", "./app.js", "./triage.js",
-  "./storage.js", "./i18n.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+  "./storage.js", "./i18n.js", "./share.js", "./qr.js",
+  "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
