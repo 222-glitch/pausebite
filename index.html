@@ -4,12 +4,30 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101418" />
-  <!-- Held out of search until Clinton decides to open it up. Remove this line
-       (and robots.txt) to make the free tool indexable. -->
-  <meta name="robots" content="noindex, nofollow" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>PauseBite</title>
+
+  <!-- Indexable since 2026-08-07. The realistic goal is NAME search, not competitive
+       long-tail: a subfolder on a shared github.io domain will not rank for generic
+       queries for months. Both distribution lanes end with someone hearing the name
+       and looking it up, so both brand tokens have to be in the static HTML — 慢點點
+       previously existed only inside i18n.js, meaning the Chinese name the 小紅書 and
+       WeChat channels actually use was unfindable. -->
+  <title>慢點點 PauseBite｜叫外賣前的 90 秒</title>
+  <meta name="description"
+        content="叫外賣前先停 90 秒。四題分診：真餓、嘴饞、壓力，還是純習慣，然後給你一個現在就能做的動作。免費，不用註冊，紀錄只留在你的手機。" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://222-glitch.github.io/pausebite/" />
+  <meta property="og:locale" content="zh_HK" />
+  <meta property="og:title" content="慢點點 PauseBite｜叫外賣前的 90 秒" />
+  <meta property="og:description"
+        content="叫外賣前先停 90 秒，搞清楚是真餓、嘴饞、壓力還是習慣。免費，不用註冊。" />
+  <!-- The app's own icon, not a product cover: the covers on disk advertise the paid
+       14-day programme, and this page is the free tool. Square art, so summary
+       rather than summary_large_image. -->
+  <meta property="og:image" content="https://222-glitch.github.io/pausebite/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
